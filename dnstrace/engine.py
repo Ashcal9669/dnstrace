@@ -100,15 +100,17 @@ class TraceEngine:
     async def run(
         self,
         domains: Iterable[str],
-        qtype: str,
+        qtypes: Iterable[str],
         transport_names: Iterable[str],
         *,
         fresh: bool = False,
     ) -> list[TraceResult]:
         transports = [self._build_transport(name.lower()) for name in transport_names]
+        record_types = list(qtypes)
         tasks = [
             self._run_one(transport, f"{transport.name}.{domain}" if fresh else domain, qtype)
             for domain in domains
+            for qtype in record_types
             for transport in transports
         ]
         return await asyncio.gather(*tasks)
@@ -116,11 +118,13 @@ class TraceEngine:
     async def run_independent(
         self,
         domains_by_transport: dict[str, Iterable[str]],
-        qtype: str,
+        qtypes: Iterable[str],
     ) -> list[TraceResult]:
+        record_types = list(qtypes)
         tasks = [
             self._run_one(self._build_transport(name.lower()), domain, qtype)
             for name, domains in domains_by_transport.items()
             for domain in domains
+            for qtype in record_types
         ]
         return await asyncio.gather(*tasks)

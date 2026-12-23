@@ -103,6 +103,18 @@ dnstrace \
   --json report.json
 ```
 
+IPv4 and IPv6 answers in one run (`A` is the default record type; repeat `--qtype` for more):
+
+```bash
+dnstrace \
+  --server 10.0.0.53 \
+  --qtype A \
+  --qtype AAAA \
+  --random 20
+```
+
+Many websites publish no `AAAA` record, so whenever `--qtype` includes `AAAA`, sites are picked from the bundled `dnstrace/ipv6-domains.txt` instead of Tranco. Every site in it published both `A` and `AAAA` records when it was checked. `--domain-file` overrides this. `--server` also accepts your resolver's IPv6 address; the record type, not the server address, decides which kind of answer you get.
+
 `--insecure` disables certificate verification for DoT, DoH, DoQ, and DoH3. Use it only against development resolvers with self-signed certificates.
 
 ## Roadmap

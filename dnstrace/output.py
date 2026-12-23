@@ -8,7 +8,7 @@ from rich.table import Table
 
 from dnstrace.models import TraceResult
 
-console = Console()
+console = Console(emoji=False)
 
 
 def _recursion_flags(result: TraceResult) -> str:

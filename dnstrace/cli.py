@@ -11,6 +11,7 @@ from dnstrace.output import render_terminal, write_json
 from dnstrace.workload import build_independent_workloads, build_workload
 
 app = typer.Typer(no_args_is_help=True, help="Trace DNS execution across multiple transports.")
+IPV6_DOMAIN_FILE = Path(__file__).with_name("ipv6-domains.txt")
 
 
 @app.command()
@@ -24,7 +25,10 @@ def trace(
         int,
         typer.Option("--random", min=1, help="Number of real websites selected at random"),
     ] = 10,
-    qtype: Annotated[str, typer.Option(help="DNS record type")] = "A",
+    qtype: Annotated[
+        list[str] | None,
+        typer.Option(help="DNS record type; repeat for several, for example A and AAAA"),
+    ] = None,
     timeout: Annotated[float, typer.Option(min=0.1)] = 3.0,
     concurrency: Annotated[int, typer.Option(min=1)] = 20,
     domain_file: Annotated[
@@ -32,7 +36,10 @@ def trace(
         typer.Option(
             exists=True,
             dir_okay=False,
-            help="Use this domain list instead of the live Tranco website ranking",
+            help=(
+                "Use this domain list instead of the default: the live Tranco website ranking, "
+                "or the bundled IPv6-capable sites when --qtype includes AAAA"
+            ),
         ),
     ] = None,
     seed: Annotated[
@@ -110,6 +117,9 @@ def trace(
 ) -> None:
     """Run a randomized resolver workload over selected transports."""
     selected_transports = transport or ["udp", "tcp"]
+    record_types = list(dict.fromkeys(value.upper() for value in qtype or ["A"]))
+    if domain_file is None and "AAAA" in record_types:
+        domain_file = IPV6_DOMAIN_FILE
     engine = TraceEngine(
         server=server,
         timeout=timeout,
@@ -144,7 +154,7 @@ def trace(
         results = asyncio.run(
             engine.run_independent(
                 {name: workload.domains for name, workload in workloads.items()},
-                qtype.upper(),
+                record_types,
             )
         )
     else:
@@ -164,7 +174,9 @@ def trace(
                 "another transport in this run; RA still only proves recursion capability)"
             )
         results = asyncio.run(
-            engine.run(workload.domains, qtype.upper(), selected_transports, fresh=workload.fresh)
+            engine.run(
+                workload.domains, record_types, selected_transports, fresh=workload.fresh
+            )
         )
 
     render_terminal(results)
